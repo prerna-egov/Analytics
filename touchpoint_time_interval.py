@@ -11,11 +11,13 @@ df = df[[
     "taskType",
     "createdTime",
     "uniqueBeneficiaryId",
-    "cycleIndex"
+    "cycleIndex",
+    "administrationStatus"
 ]]
 
-# 3. Filter touchpoints
+# 3. Filter touchpoints and actual coverage
 df = df[df["taskType"].isin(["DELIVERY"])]
+df = df[df["administrationStatus"] == "ADMINISTRATION_SUCCESS"]
 
 # 4. Take earliest time per beneficiary (per user + cycle)
 df = df.sort_values("createdTime")
