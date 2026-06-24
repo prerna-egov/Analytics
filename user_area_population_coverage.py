@@ -1,11 +1,12 @@
-import pandas as pd
+import math
 import glob
+import pandas as pd
 from shapely.geometry import MultiPoint
 
 # -----------------------------
 # 1. Load all CSV files
 # -----------------------------
-files = glob.glob("/home/admin1/Downloads/SMC-20260427T093914Z-3-001/SMC/Project Task Index/project_task_data/*.csv")
+files = glob.glob("/home/prerna/Health/Burundi/analysis/scripts/kebbi-analysis/project_task_data_updated/*.csv")
 df = pd.concat([pd.read_csv(file) for file in files], ignore_index=True)
 
 print(f"Total records loaded: {len(df)}")
@@ -16,7 +17,11 @@ print(f"Total records loaded: {len(df)}")
 df = df[[
     "userName",
     "uniqueBeneficiaryId",
+    "lga",
     "ward",
+    "healthFacility",
+    "community",
+    "cycleIndex",
     "latitude",
     "longitude",
     "administrationStatus"
@@ -27,35 +32,47 @@ df = df[[
 # -----------------------------
 df = df[df["administrationStatus"] == "ADMINISTRATION_SUCCESS"]
 
-# Drop nulls
-df = df.dropna(subset=["userName", "uniqueBeneficiaryId", "ward", "latitude", "longitude"])
+df = df.dropna(subset=["userName", "uniqueBeneficiaryId", "lga", "ward", "healthFacility", "community", "cycleIndex", "latitude", "longitude"])
 
 # -----------------------------
-# 4. Population per user per ward
+# 4. Population per user per ward per cycle
 # -----------------------------
-user_pop = df.groupby(
-    ["userName", "ward"]
-)["uniqueBeneficiaryId"].nunique().reset_index()
+GROUP_KEYS = ["userName", "lga", "ward", "healthFacility", "community", "cycleIndex"]
 
-user_pop.columns = ["userName", "ward", "population_covered"]
+user_pop = df.groupby(GROUP_KEYS)["uniqueBeneficiaryId"].nunique().reset_index()
+user_pop.columns = GROUP_KEYS + ["population_covered"]
 
 # -----------------------------
-# 5. Area covered per user per ward
+# 5. Area covered per user per ward per cycle (km²)
+#    Grouping by cycle keeps the GPS point window to ~7-10 days,
+#    preventing cross-cycle GPS outliers from inflating the hull.
+#    Convex hull on GPS points → square degrees → km²
+#    Conversion: 1° lat ≈ 111.32 km; 1° lon ≈ 111.32 × cos(lat) km
 # -----------------------------
 area_list = []
 
-for (user, ward), group in df.groupby(["userName", "ward"]):
-    points = list(zip(group["longitude"], group["latitude"]))
-    
+for key, group in df.groupby(GROUP_KEYS):
+    user, lga, ward, hf, community, cycle = key
+    points   = list(zip(group["longitude"], group["latitude"]))
+    mean_lat = group["latitude"].mean()
+
     if len(points) < 3:
-        area = 0
+        area_deg2 = 0.0
     else:
-        area = MultiPoint(points).convex_hull.area
+        area_deg2 = MultiPoint(points).convex_hull.area
+
+    lat_km   = 111.32
+    lon_km   = 111.32 * math.cos(math.radians(mean_lat))
+    area_km2 = round(area_deg2 * lat_km * lon_km, 4)
 
     area_list.append({
-        "userName": user,
-        "ward": ward,
-        "area_covered": area
+        "userName":       user,
+        "lga":            lga,
+        "ward":           ward,
+        "healthFacility": hf,
+        "community":      community,
+        "cycleIndex":     cycle,
+        "area_km2":       area_km2,
     })
 
 area_df = pd.DataFrame(area_list)
@@ -63,12 +80,13 @@ area_df = pd.DataFrame(area_list)
 # -----------------------------
 # 6. Merge population + area
 # -----------------------------
-result = user_pop.merge(area_df, on=["userName", "ward"], how="left")
+result = user_pop.merge(area_df, on=GROUP_KEYS, how="left")
 
 # -----------------------------
 # 7. Save output
 # -----------------------------
-result.to_csv("user_area_population_coverage.csv", index=False)
+output = "user_area_population_coverage_v2.csv"
+result.to_csv(output, index=False)
 
-print("Done ✅")
+print(f"Done — {len(result):,} rows written to {output}")
 print(result.head())

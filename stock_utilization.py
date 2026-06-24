@@ -13,7 +13,7 @@ allocated_map = defaultdict(float)
 # 2. PROCESS PROJECT TASK FILES ONE BY ONE
 # ---------------------------------------------------
 task_files = glob.glob(
-    "/home/admin1/Downloads/SMC-20260427T093914Z-3-001/SMC/Project Task Index/project_task_data_updated/*.csv"
+    "/home/prerna/Health/Burundi/analysis/scripts/kebbi-analysis/project_task_data_updated/*.csv"
 )
 
 print(f"Total project task files: {len(task_files)}")
@@ -68,7 +68,7 @@ for i, file in enumerate(task_files, 1):
 # 3. PROCESS STOCK FILES ONE BY ONE
 # ---------------------------------------------------
 stock_files = glob.glob(
-    "/home/admin1/Downloads/SMC-20260427T093914Z-3-001/SMC/Stock Index/stock_data/*.csv"
+    "/home/prerna/Health/Burundi/analysis/scripts/kebbi-analysis/stock_data/*.csv"
 )
 
 print(f"Total stock files: {len(stock_files)}")

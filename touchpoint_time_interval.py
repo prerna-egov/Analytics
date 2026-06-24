@@ -2,11 +2,15 @@ import pandas as pd
 import glob
 
 # 1. Load all CSV files
-files = glob.glob("/home/admin1/Downloads/SMC-20260427T093914Z-3-001/SMC/Project Task Index/project_task_data/*.csv")
+files = glob.glob("/home/prerna/Health/Burundi/analysis/scripts/kebbi-analysis/project_task_data_updated/*.csv")
 df = pd.concat([pd.read_csv(file) for file in files], ignore_index=True)
 
 # 2. Keep required fields
 df = df[[
+    "lga",
+    "ward",
+    "healthFacility",
+    "community",
     "userName",
     "taskType",
     "createdTime",
@@ -37,6 +41,6 @@ df["prev_time"] = df.groupby("userName")["time"].shift(1)
 df["interval_minutes"] = (df["time"] - df["prev_time"]).dt.total_seconds() / 60
 
 # 8. Save output
-df.to_csv("touchpoint_with_intervals.csv", index=False)
+df.to_csv("touchpoint_with_intervals_with_boundary.csv", index=False)
 
 print("Done ✅")
